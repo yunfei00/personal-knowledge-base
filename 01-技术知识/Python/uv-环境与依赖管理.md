@@ -1,20 +1,55 @@
 ---
 id: tech-python-uv-001
-title: uv 入门：Python 环境、依赖管理与 pip 兼容命令
+title: uv 实用指南：Python 环境、依赖管理与项目运行
 category: technical
-tags: [Python, uv, pip, 虚拟环境, pyproject.toml, uv.lock, 可选依赖, extra, dependency-groups, 离线安装, Windows]
+tags: [Python, uv, pip, 虚拟环境, pyproject.toml, uv.lock, 可选依赖, extra, dependency-groups, 离线安装, Windows, CI, 版本锁定]
 status: maintained
 created: "2026-11-11"
-updated: "2026-11-13"
+updated: "2026-12-15"
 platform: "Windows / Linux / macOS"
 source_project: ""
 source_url: "https://docs.astral.sh/uv/"
 sensitivity: public
 ---
 
-# uv 入门：Python 环境、依赖管理与 pip 兼容命令
+# uv 实用指南：Python 环境、依赖管理与项目运行
 
 > 速记：**安装到环境用 `uv pip install`，记录项目依赖用 `uv add`，运行项目用 `uv run`。** uv 是 Astral 开发的 Python 项目与包管理工具，不是 Python 解释器，也不是 `pip` 的简单别名。
+
+## 0. 日常使用速查（先看这里）
+
+在包含 `pyproject.toml` 的项目根目录执行。普通源码运行优先使用 `uv run`，通常不用手工创建或激活虚拟环境。
+
+~~~powershell
+# 一条命令启动项目
+uv run python main.py
+
+# 指定 Python 3.12 启动
+uv run --python 3.12 python main.py
+
+# 指定 Python 3.12，并加载项目的 studio 可选依赖
+uv run --python 3.12 --extra studio python main.py
+
+# 只准备环境，不启动软件
+uv sync --python 3.12 --extra studio
+
+# 运行项目的测试（项目必须声明 test extra）
+uv run --python 3.12 --extra test pytest -v
+~~~
+
+组合命令的结构：`uv run [uv 的选项] <要执行的命令> [该命令的参数]`。
+
+| 组成部分 | 意义 |
+| --- | --- |
+| `uv run` | 使用项目环境执行命令 |
+| `--python 3.12` | 本次选择兼容的 Python 3.12 解释器 |
+| `--extra studio` | 选择项目声明的 studio 可选依赖 |
+| `python main.py` | 实际运行入口 |
+| `--data-dir ./test-data` | 示例：传给 main.py 的应用参数（仅适用于支持该参数的程序） |
+
+单独输入 `uv run --python 3.12 --extra studio` 没有指定要运行的软件，不能当成启动命令。如果仅想同步环境，应明确使用 `uv sync --python 3.12 --extra studio`。extra 名称与入口脚本均由项目决定。
+
+首次运行可能需要下载 Python、解析依赖、生成锁文件和安装包；后续通常复用已准备的环境。若原有 .venv 的 Python 不兼容，uv 可能重新创建它。不要在同一目录反复切换多个 Python 版本而假设环境会同时保留。
 
 ## 1. uv 是什么？
 
@@ -42,6 +77,27 @@ uv python install 3.11
 
 官方安装文档：https://docs.astral.sh/uv/getting-started/installation/
 
+### 2.1 Python 版本的选择与固定
+
+~~~powershell
+uv python list --only-installed
+uv python install 3.12
+uv python find 3.12
+uv python pin 3.12
+uv run python --version
+uv run python -c "import sys; print(sys.executable)"
+~~~
+
+| 配置或命令 | 影响范围 |
+| --- | --- |
+| `uv python install 3.12` | 安装 uv 支持的 Python 3.12 发行版 |
+| `uv python pin 3.12` | 写入当前目录的 .python-version，作为项目默认版本 |
+| `uv run --python 3.12 ...` | 本次命令的版本要求 |
+| `requires-python = ">=3.10"` | pyproject.toml 声明项目支持范围，不等于默认开发版本 |
+| `uv python find 3.12` | 查找符合要求的解释器路径 |
+
+项目默认可使用 3.12，同时保留对 3.10 的兼容性。需要精确复现解释器补丁版本时，可 pin 经验证的完整版本号；uv.lock 本身不固定 Python 解释器。已有项目应先核对 requires-python、第三方 SDK 和原生扩展兼容性。
+
 ## 3. 最常用的命令
 
 | 命令 | 作用 |
@@ -54,6 +110,10 @@ uv python install 3.11
 | `uv sync` | 按项目配置及锁文件同步环境 |
 | `uv lock` | 更新项目锁文件 |
 | `uv run python main.py` | 在项目环境中运行脚本 |
+| `uv run --python 3.12 --extra studio python main.py` | 指定解释器和 GUI 可选依赖启动（项目须声明 studio） |
+| `uv sync --locked --extra studio` | 按现有锁文件同步，不自动更新锁文件 |
+| `uv tree` | 查看项目依赖树 |
+| `uv build --wheel` | 构建 wheel（项目须有合适的构建配置） |
 | `uv run pytest` | 在项目环境中执行 pytest（需安装该依赖） |
 | `uv pip install requests` | 用 pip 兼容接口直接安装包 |
 | `uv pip list` | 列出目标环境的包 |
@@ -208,6 +268,95 @@ uv run --with rich python main.py
 
 官方依据：[项目可选依赖](https://docs.astral.sh/uv/concepts/projects/dependencies/#optional-dependencies) · [锁定与环境同步](https://docs.astral.sh/uv/concepts/projects/sync/#syncing-optional-dependencies) · [uv run 命令](https://docs.astral.sh/uv/reference/cli/#uv-run)。
 
+### 5.5 实际项目案例：Offline License Studio v1.0.0
+
+[源码仓库（v1.0.0）](https://github.com/yunfei00/offline-license-engine/tree/v1.0.0) 的 pyproject.toml 已声明：
+
+~~~toml
+[project]
+requires-python = ">=3.10"
+dependencies = ["cryptography>=42"]
+
+[project.optional-dependencies]
+studio = ["PySide6-Essentials>=6.7,<7"]
+test = ["pytest>=8", "build>=1", "PySide6-Essentials>=6.7,<7"]
+~~~
+
+以下是从该项目配置推导的 uv 使用方式，不代表原仓库的 CI 已迁移到 uv 或这些命令已在本机执行验收。
+
+~~~powershell
+# 进入授权管理中心仓库根目录后
+uv run --python 3.12 --extra studio python main.py
+
+# 独立测试数据库（参数属于 main.py，不是 uv）
+uv run --python 3.12 --extra studio python main.py --data-dir ./a1-field/uv-check/db
+
+# 只准备 GUI 运行环境
+uv sync --python 3.12 --extra studio
+
+# 回归测试：test 已包含所需 Qt 依赖
+uv run --python 3.12 --extra test pytest -v
+
+# 构建独立 SDK
+uv build --wheel
+~~~
+
+`studio` 为 GUI 可选依赖，`test` 为该项目的测试 extra，不能改成 `--group test` 而假定等价。该项目 wheel 仅包含验证 SDK，Windows EXE/Setup/Portable 仍需原打包脚本与 Inno Setup；uv 不替代 PyInstaller 或安装包工具。
+
+### 5.6 锁文件、同步与依赖升级
+
+| 命令 | 使用场景 |
+| --- | --- |
+| `uv lock` | 创建锁文件，必要时按项目配置重新解析 |
+| `uv lock --check` | 确认锁文件与项目声明匹配 |
+| `uv sync --locked --extra studio` | 环境按锁文件安装，锁文件缺失或过期时报错 |
+| `uv run --locked --extra studio python main.py` | 日常稳定运行，不允许自动修改锁文件 |
+| `uv run --frozen --extra studio python main.py` | 使用现有锁文件，不检查其是否与项目声明最新匹配 |
+| `uv run --no-sync python main.py` | 使用现有环境执行，跳过依赖同步 |
+| `uv lock --upgrade` | 主动尝试升级所有依赖，仍受版本约束限制 |
+| `uv lock --upgrade-package requests` | 主动更新指定依赖及必要关联依赖 |
+| `uv export --format requirements-txt --output-file requirements.txt` | 导出给仍使用 pip 的流程（按需要选择 extras/groups） |
+
+正常开发使用 uv add/lock/sync；CI 和正式构建优先使用 --locked，避免静默更新锁文件。--frozen 不是更严格的 --locked，--no-sync 也不是离线安装选项。更新依赖后应检查 uv.lock 差异并执行回归测试。锁文件不能单独保证构建产物字节级一致：还要控制 Python、构建工具、系统及外部安装器版本。
+
+### 5.7 现有项目迁移到 uv
+
+已有 pyproject.toml 时不要重复执行 uv init，也不要无理由重写项目元数据。
+
+~~~powershell
+# 先检查现有 Git 状态，确认 Python 兼容范围和 extras
+git status
+uv python pin 3.12
+uv lock
+uv sync --locked --extra studio
+uv run --locked --extra studio python main.py
+uv run --locked --extra test pytest -v
+~~~
+
+这里 studio/test 仍以授权管理项目为例。其他项目按自己的声明调整。只有 requirements.txt 而没有项目配置时，可先初始化项目，再用 `uv add -r requirements.txt` 迁入经核对的依赖；开发依赖可用 `uv add --dev -r requirements-dev.txt`。先检查原 requirements 是否包含平台限制、私有源、约束或锁定的间接依赖，不要机械迁移。
+
+迁移成功后，应用项目通常提交 pyproject.toml、uv.lock 和 .python-version；.venv、缓存、真实密钥、运行数据库不提交。旧环境如需保留，应先备份或使用独立工作目录。切换项目不应破坏原本的生产数据。
+
+### 5.8 GitHub Actions 与正式打包的推荐原则
+
+先在本地验证 uv.lock，再迁移 CI；正式发布仍须通过既有安全扫描、回归和安装卸载门槛。以下是 Windows 测试步骤示意，并非已经应用到项目的工作流：
+
+~~~yaml
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --python 3.12 --extra test
+      - run: uv run --locked --python 3.12 --extra test pytest -q
+      - run: uv build --wheel
+~~~
+
+示例使用已有 setup-uv 主版本；正式 CI 应核对官方推荐版本并固定经过审核的 Action 提交 SHA 及 uv 版本。build-system 的构建隔离依赖也需单独考虑锁定策略。保留 Windows 安装器、PyInstaller 等原有构建链，不将 uv build 误认为生成 EXE。若需同时验证多 Python 版本，使用 CI matrix 和独立环境。
+
+官方依据：[Python 版本管理](https://docs.astral.sh/uv/concepts/python-versions/) · [运行项目](https://docs.astral.sh/uv/concepts/projects/run/) · [锁定和同步](https://docs.astral.sh/uv/concepts/projects/sync/) · [pip 迁移](https://docs.astral.sh/uv/guides/migration/pip-to-project/) · [GitHub Actions 集成](https://docs.astral.sh/uv/guides/integration/github/)。
+
 ## 6. CST Studio Suite 2025 的离线安装案例
 
 用户遇到的命令：
@@ -236,6 +385,10 @@ uv pip show cst-studio-suite-link
 
 `--no-index` 表示不查询包索引，`--find-links` 表示在指定目录查找候选安装包。离线依赖必须预先备齐。详见 [pip 安装命令与离线安装速查](pip-安装与离线安装.md) 和 [CST Studio Suite 入门](../仿真与CAE/CST/CST-Studio-Suite.md)。
 
+### 6.1 缓存与离线运行补充
+
+`uv cache dir` 查看缓存位置。已经准备好解释器、锁文件和所需缓存时，可以尝试 `uv sync --offline --locked --extra studio` 或 `uv run --offline --locked --extra studio python main.py`。缺少任何必要资源仍可能失败；`--offline` 不会自动下载或补齐包。uv 缓存不是可靠的长期离线交付包，离线部署仍应准备匹配的 Python 和 wheelhouse。不要为排查问题轻易清空缓存，尤其是离线电脑。
+
 ## 7. 常见问题
 
 | 现象 | 可能原因与处理 |
@@ -248,6 +401,11 @@ uv pip show cst-studio-suite-link
 | 离线安装找不到包 | 本地文件缺失、Python/平台不兼容或依赖不完整 |
 | `uv python install` 无法下载 | 网络不可用；使用已有解释器或提前准备安装资源 |
 | `uv run --extra viewer` 报错 | 检查当前项目的 `[project.optional-dependencies]` 是否声明 `viewer` |
+| `uv run --python 3.12 --extra studio` 未启动 GUI | 缺少要执行的程序，追加 `python main.py`（按真实入口调整） |
+| Python 版本不符合要求 | 检查 requires-python、.python-version 和 `uv python find` |
+| `--locked` 报锁文件过期 | 核对 pyproject.toml 变动，开发环境执行 uv lock 并回归；不要在正式 CI 静默更新 |
+| 下载依赖超时或证书报错 | 检查网络、代理和受信任证书配置，不通过关闭 TLS 校验解决 |
+| GUI 能运行但 EXE 打包失败 | 检查 PyInstaller、Inno Setup、系统库、构建脚本与版本信息；uv 只负责 Python 工具链 |
 
 ## 8. 推荐实践
 
@@ -257,6 +415,8 @@ uv pip show cst-studio-suite-link
 4. 离线企业环境：提前准备 Python 解释器、wheel 及依赖，确认架构和版本匹配。
 5. 将 `pyproject.toml` 与 `uv.lock` 作为项目可复现的依赖依据；不要提交 `.venv`。
 6. 对 GUI、CAD、AI 等重量级功能使用 `project.optional-dependencies` 拆分依赖，执行时按需选择 `--extra`。
+7. 应用项目明确默认 Python 版本；稳定发布使用 --locked，依赖升级独立回归。
+8. 本地、CI 和打包尽量统一环境管理方法，但必须验证原生工具、商业 SDK 和交付产物。
 
 ## 9. 参考资料
 
@@ -267,3 +427,6 @@ uv pip show cst-studio-suite-link
 - [uv 同步策略与 `--extra`](https://docs.astral.sh/uv/concepts/projects/sync/)
 - [uv 运行命令参考](https://docs.astral.sh/uv/reference/cli/#uv-run)
 - [pip 离线安装速查](pip-安装与离线安装.md)
+- [Python 版本管理](https://docs.astral.sh/uv/concepts/python-versions/)
+- [从 pip 迁移到 uv 项目](https://docs.astral.sh/uv/guides/migration/pip-to-project/)
+- [GitHub Actions 集成](https://docs.astral.sh/uv/guides/integration/github/)
