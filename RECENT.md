@@ -12,10 +12,10 @@
 
 | 最后更新 | 文章（点击打开） | 分类 | 创建日期 | 状态 |
 | --- | --- | --- | --- | --- |
+| 2026-12-15 | [uv 实用指南：Python 环境、依赖管理与项目运行](01-技术知识/Python/uv-环境与依赖管理.md) | Python | 2026-11-11 | maintained |
 | 2026-11-26 | [Git 常用命令与使用指南](01-技术知识/开发工具/Git/Git常用命令与使用指南.md) | 开发工具 | 2026-11-26 | draft |
 | 2026-11-16 | [PostgreSQL 入门：数据库作用、Docker 部署与数据持久化](01-技术知识/数据库/PostgreSQL/PostgreSQL-入门与Docker部署.md) | 数据库 | 2026-11-16 | maintained |
 | 2026-11-16 | [Windows 截屏与截图快捷键速查](01-技术知识/系统与环境/Windows/Windows-截屏与截图快捷键.md) | 系统与环境 | 2026-11-16 | maintained |
-| 2026-11-13 | [uv 入门：Python 环境、依赖管理与 pip 兼容命令](01-技术知识/Python/uv-环境与依赖管理.md) | Python | 2026-11-11 | maintained |
 | 2026-11-12 | [CST 2025 外部 MTD 材料库：配置、加载、赋值与工程移交](01-技术知识/仿真与CAE/CST/CST-外部MTD材料库与工程材料管理.md) | 仿真与CAE | 2026-11-12 | draft |
 | 2026-11-12 | [CST Studio Suite 入门：Solid、Component 与 Material](01-技术知识/仿真与CAE/CST/CST-Studio-Suite.md) | 仿真与CAE | 2026-11-11 | draft |
 | 2026-11-12 | [PowerShell $input 自动变量冲突：文件路径参数传递失败](02-问题解决/PowerShell-input自动变量冲突.md) | 问题解决 | 2026-11-12 | verified |
